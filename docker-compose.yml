@@ -1,0 +1,40 @@
+# 本地一键启动：docker compose up
+# 包含 PostgreSQL 数据库 + 后端 API 服务。
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: restaurant_ai_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-restaurant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-restaurant}
+      POSTGRES_DB: ${POSTGRES_DB:-restaurant_ai}
+    ports:
+      # 把数据库端口映射到本机 5432，方便你用工具直连查看。
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-restaurant}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    container_name: restaurant_ai_api
+    restart: unless-stopped
+    # 从 .env 读取环境变量（DeepSeek Key、mock 开关等）。
+    env_file:
+      - .env
+    environment:
+      # 在容器内访问数据库要用服务名 db，覆盖 .env 里可能的 localhost。
+      POSTGRES_HOST: db
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
